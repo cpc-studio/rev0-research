@@ -1,0 +1,44 @@
+{
+  "fork": {
+    "accuracy": 0.9936254980079682,
+    "count_accuracy": 1.0,
+    "dependent_accuracy": 0.9836829836829837,
+    "steps_per_prompt": 21.716666666666665,
+    "generated_per_prompt": 25.986666666666668,
+    "prefill_per_prompt": 47.723333333333336,
+    "seconds_per_prompt": 0.51027982711792,
+    "seconds_by_k": {
+      "3": 0.4195880936641319,
+      "4": 0.5099911172906836,
+      "5": 0.5542877597628899
+    }
+  },
+  "fork_no_reduce": {
+    "accuracy": 0.6573705179282868,
+    "count_accuracy": 1.0,
+    "dependent_accuracy": 0.0,
+    "steps_per_prompt": 9.79,
+    "generated_per_prompt": 15.06,
+    "prefill_per_prompt": 47.723333333333336,
+    "seconds_per_prompt": 0.27611057360967,
+    "seconds_by_k": {
+      "3": 0.24358586236542346,
+      "4": 0.2615941771260508,
+      "5": 0.3113276553603838
+    }
+  },
+  "single": {
+    "accuracy": 0.9920318725099602,
+    "count_accuracy": 1.0,
+    "dependent_accuracy": 0.9766899766899767,
+    "steps_per_prompt": 32.81333333333333,
+    "generated_per_prompt": 31.813333333333333,
+    "prefill_per_prompt": 47.723333333333336,
+    "seconds_per_prompt": 0.6234214599927267,
+    "seconds_by_k": {
+      "3": 0.46125205825356874,
+      "4": 0.594717232497422,
+      "5": 0.7401517854546601
+    }
+  }
+}

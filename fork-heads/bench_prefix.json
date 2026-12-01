@@ -1,0 +1,74 @@
+[
+  {
+    "context_tokens": 22,
+    "k": 2,
+    "shared_mb": 8.3125,
+    "shared_s": 0.23310089111328125,
+    "copied_mb": 13.5625,
+    "copied_s": 0.1964092254638672
+  },
+  {
+    "context_tokens": 49,
+    "k": 4,
+    "shared_mb": 19.03125,
+    "shared_s": 0.30066609382629395,
+    "copied_mb": 52.5,
+    "copied_s": 0.24031472206115723
+  },
+  {
+    "context_tokens": 102,
+    "k": 8,
+    "shared_mb": 38.5,
+    "shared_s": 0.3574070930480957,
+    "copied_mb": 197.75,
+    "copied_s": 0.3240330219268799
+  },
+  {
+    "context_tokens": 945,
+    "k": 2,
+    "shared_mb": 210.21875,
+    "shared_s": 0.511427640914917,
+    "copied_mb": 417.375,
+    "copied_s": 0.4813880920410156
+  },
+  {
+    "context_tokens": 972,
+    "k": 4,
+    "shared_mb": 220.9375,
+    "shared_s": 0.5888619422912598,
+    "copied_mb": 860.125,
+    "copied_s": 0.6077969074249268
+  },
+  {
+    "context_tokens": 1025,
+    "k": 8,
+    "shared_mb": 240.40625,
+    "shared_s": 0.6561489105224609,
+    "copied_mb": 1813.0,
+    "copied_s": 0.8144500255584717
+  },
+  {
+    "context_tokens": 3727,
+    "k": 2,
+    "shared_mb": 818.78125,
+    "shared_s": 1.6325430870056152,
+    "copied_mb": 1634.5,
+    "copied_s": 1.7214560508728027
+  },
+  {
+    "context_tokens": 3754,
+    "k": 4,
+    "shared_mb": 829.5,
+    "shared_s": 1.7210679054260254,
+    "copied_mb": 3294.375,
+    "copied_s": 2.0681090354919434
+  },
+  {
+    "context_tokens": 3807,
+    "k": 8,
+    "shared_mb": 848.96875,
+    "shared_s": 1.8077611923217773,
+    "copied_mb": 6681.5,
+    "copied_s": 2.566896915435791
+  }
+]

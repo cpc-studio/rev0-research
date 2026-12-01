@@ -1,0 +1,12 @@
+adapter/
+data/
+.venv/
+__pycache__/
+results.json
+adapter_reduce/
+adapter_v1/
+adapter_root/
+runs/*/
+adapter_bench/
+adapter_quality/
+adapter_squad/
