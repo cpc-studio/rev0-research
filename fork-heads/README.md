@@ -13,6 +13,7 @@ uv sync
 uv run squad_data.py                                        # builds data/squad_train.jsonl and data/squad_test.jsonl
 TRAIN_GLOB=squad_train.jsonl uv run train.py                # LoRA adapter, 300 steps, batch 4 (~53 min on an M4 Pro)
 uv run validate_squad.py --ctx 500,1000,2000,4000           # every number in the article, written to validate_squad.json
+uv run headcount_squad.py                                   # the model picks its own head count on SQuAD (2 to 5 questions)
 uv run test_fork_q.py                                       # each forked head decodes exactly as it would alone
 ```
 
