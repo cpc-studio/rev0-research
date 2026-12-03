@@ -2,6 +2,7 @@
 
 Also holds the two baselines (single stream, lead + subagents) and the shared token/format helpers.
 """
+
 import copy
 import os
 import sys
@@ -10,15 +11,18 @@ from pathlib import Path
 import torch
 from peft import PeftModel
 from transformers import AttentionInterface, AutoModelForCausalLM, AutoTokenizer
-from transformers.integrations.sdpa_attention import sdpa_attention_forward
 from transformers.cache_utils import DynamicLayer
+from transformers.integrations.sdpa_attention import sdpa_attention_forward
 from transformers.masking_utils import AttentionMaskInterface, sdpa_mask
 
 BASE = "Qwen/Qwen3-0.6B"
 ADAPTER = Path(os.environ.get("ADAPTER", "adapter"))
 MAX_HEADS = 8
-SPECIAL = ([f"<|fork_{k}|>" for k in range(1, MAX_HEADS + 1)] + [f"<|h_{k}|>" for k in range(1, MAX_HEADS + 1)]
-           + ["<|mode_fork|>", "<|mode_seq|>", "<|mode_lead|>", "<|ans|>", "<|defer|>", "<|mode_reduce|>"])
+SPECIAL = (
+    [f"<|fork_{k}|>" for k in range(1, MAX_HEADS + 1)]
+    + [f"<|h_{k}|>" for k in range(1, MAX_HEADS + 1)]
+    + ["<|mode_fork|>", "<|mode_seq|>", "<|mode_lead|>", "<|ans|>", "<|defer|>", "<|mode_reduce|>"]
+)
 DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
 
 
@@ -36,7 +40,7 @@ def load(adapter: bool | Path = True):
     """adapter: True = $ADAPTER, False = bare base, a Path = that adapter."""
     tok = load_tokenizer()
     model = AutoModelForCausalLM.from_pretrained(BASE, dtype=torch.float32, attn_implementation="cascade")
-    # ponytail: Qwen3 embedding has 267 spare rows past the vocab, new tokens fit without a resize
+    # Qwen3 embedding has 267 spare rows past the vocab, new tokens fit without a resize
     assert len(tok) <= model.get_input_embeddings().weight.shape[0]
     path = ADAPTER if adapter is True else adapter
     if path and Path(path).exists():
@@ -107,7 +111,9 @@ def cascade_attention(module, query, key, value, attention_mask, scaling=None, d
     """
     layer = getattr(module, "shared_prefix", None)
     if layer is None:
-        return sdpa_attention_forward(module, query, key, value, attention_mask, scaling=scaling, dropout=dropout, **kwargs)
+        return sdpa_attention_forward(
+            module, query, key, value, attention_mask, scaling=scaling, dropout=dropout, **kwargs
+        )
     k, hq, t, d = query.shape
     hkv = key.shape[1]
     q = query.view(k, hkv, hq // hkv, t, d)  # GQA: query head h reads kv head h // group
@@ -123,7 +129,9 @@ def cascade_attention(module, query, key, value, attention_mask, scaling=None, d
     ss = ss.masked_fill(~allowed, float("-inf"))
     w = torch.cat([sp, ss], -1).softmax(-1)
     n = sp.shape[-1]
-    out = torch.einsum("kgqtp,gpd->kgqtd", w[..., :n], layer.pv[0]) + torch.einsum("kgqts,kgsd->kgqtd", w[..., n:], value)
+    out = torch.einsum("kgqtp,gpd->kgqtd", w[..., :n], layer.pv[0]) + torch.einsum(
+        "kgqts,kgsd->kgqtd", w[..., n:], value
+    )
     return out.reshape(k, hq, t, d).transpose(1, 2).contiguous(), None
 
 
@@ -143,24 +151,39 @@ def _attach(model, cache):
 
 def kv_bytes(cache) -> int:
     """Bytes the cache actually stores (expanded views are free, so only real tensors count)."""
-    ts = [t for l in cache.layers for t in (getattr(l, "pk", None), getattr(l, "pv", None), l.keys, l.values) if t is not None]
+    ts = [
+        t
+        for layer in cache.layers
+        for t in (getattr(layer, "pk", None), getattr(layer, "pv", None), layer.keys, layer.values)
+        if t is not None
+    ]
     return sum(t.numel() * t.element_size() for t in ts)
 
 
 @torch.no_grad()
-def fork_generate(model, tok, tasks: list[str], max_new: int = 16, batched: bool = True, share: bool = True,
-                  k: int | None = None, reduce: bool = True, text: str | None = None, head_depth: int | None = None):
+def fork_generate(
+    model,
+    tok,
+    tasks: list[str],
+    max_new: int = 16,
+    batched: bool = True,
+    share: bool = True,
+    k: int | None = None,
+    reduce: bool = True,
+    text: str | None = None,
+    head_depth: int | None = None,
+):
     """Prefill once, predict K, fork K heads off the prompt cache, then Reduce any head that answered <|defer|>.
 
     batched=False decodes each head alone (reference for the test). share=False copies the prompt cache K times
-    (the original version). k forces the head count (benchmarks). text replaces the numbered template.
+    (the original version). k forces the head count. text replaces the numbered template.
     head_depth: heads run only the first L layers then read out (early exit); the trunk prefill stays full depth.
     """
     p = tok(text if text is not None else prompt_text(tasks), return_tensors="pt").input_ids.to(DEVICE)
     p = torch.cat([p, torch.tensor([[ids(tok, "<|mode_fork|>")]], device=DEVICE)], 1)
     logits, cache = _step(model, p, None)
     fork_ids = [ids(tok, f"<|fork_{i}|>") for i in range(1, MAX_HEADS + 1)]
-    # ponytail: count is read off the fork tokens only (constrained), eval reports how often it is right
+    # count is read off the fork tokens only (constrained); headcount_squad.py measures how often it is right
     k = k or int(logits[0, fork_ids].argmax()) + 1
     _, cache = _step(model, torch.tensor([[fork_ids[k - 1]]], device=DEVICE), cache)
     heads = torch.tensor([[ids(tok, f"<|h_{i}|>")] for i in range(1, k + 1)], device=DEVICE)
@@ -188,12 +211,17 @@ def fork_generate(model, tok, tasks: list[str], max_new: int = 16, batched: bool
     else:
         rows, steps, kv = [], 0, 0
         for i in range(k):
-            r, s = _decode_rows(model, tok, heads[i:i + 1], copy.deepcopy(cache), max_new)
+            r, s = _decode_rows(model, tok, heads[i : i + 1], copy.deepcopy(cache), max_new)
             rows += r
             steps += s
     answers = [tok.decode(r).strip() for r in rows]
-    stats = {"steps": steps + 2, "generated": sum(map(len, rows)) + 1, "prefill": p.shape[1], "kv_bytes": kv,
-             "reduce_steps": 0}
+    stats = {
+        "steps": steps + 2,
+        "generated": sum(map(len, rows)) + 1,
+        "prefill": p.shape[1],
+        "kv_bytes": kv,
+        "reduce_steps": 0,
+    }
     if reduce and "<|defer|>" in answers:
         answers, rs, rg = _reduce(model, tok, prefix, answers)
         stats["steps"] += rs
@@ -237,26 +265,30 @@ def _greedy(model, tok, text: str, mode: str, max_new: int):
 def single_stream(model, tok, tasks: list[str], max_new: int = 96):
     """Baseline 1: one stream writes every answer in turn."""
     out, steps, pre = _greedy(model, tok, prompt_text(tasks), "<|mode_seq|>", max_new)
-    lines = [l.split(". ", 1)[-1].strip() for l in tok.decode(out).splitlines() if l.strip()]
+    lines = [x.split(". ", 1)[-1].strip() for x in tok.decode(out).splitlines() if x.strip()]
     return lines, {"steps": steps, "generated": len(out), "prefill": pre}
 
 
 def lead_subagents(model, tok, tasks: list[str], max_new: int = 160):
     """Baseline 2: the lead writes a brief per sub task in tokens, each subagent re reads its brief."""
     out, lead_steps, pre = _greedy(model, tok, prompt_text(tasks), "<|mode_lead|>", max_new)
-    briefs = [l + "\n" for l in tok.decode(out).splitlines() if l.strip()]
+    briefs = [x + "\n" for x in tok.decode(out).splitlines() if x.strip()]
     if not briefs:
         return [], {"steps": lead_steps, "generated": len(out), "prefill": pre}
     # subagents run in parallel as one left padded batch, each reading only its own brief
     tok.padding_side = "left"
     enc = tok([b + "<|ans|>" for b in briefs], return_tensors="pt", padding=True).to(DEVICE)
     with torch.no_grad():
-        gen = model.generate(**enc, max_new_tokens=16, do_sample=False, pad_token_id=tok.pad_token_id,
-                             eos_token_id=tok.eos_token_id)[:, enc.input_ids.shape[1]:].tolist()
-    rows = [r[:r.index(tok.eos_token_id)] if tok.eos_token_id in r else r for r in gen]
+        gen = model.generate(
+            **enc, max_new_tokens=16, do_sample=False, pad_token_id=tok.pad_token_id, eos_token_id=tok.eos_token_id
+        )[:, enc.input_ids.shape[1] :].tolist()
+    rows = [r[: r.index(tok.eos_token_id)] if tok.eos_token_id in r else r for r in gen]
     answers = [tok.decode(r).strip() for r in rows]
-    return answers, {"steps": lead_steps + max(len(r) + 1 for r in rows),
-                     "generated": len(out) + sum(map(len, rows)), "prefill": pre + int(enc.attention_mask.sum())}
+    return answers, {
+        "steps": lead_steps + max(len(r) + 1 for r in rows),
+        "generated": len(out) + sum(map(len, rows)),
+        "prefill": pre + int(enc.attention_mask.sum()),
+    }
 
 
 if __name__ == "__main__":
@@ -277,8 +309,10 @@ def fork_q_generate(model, tok, tasks: list[str], text: str, max_new: int = 16, 
     p = torch.cat([p, torch.tensor([[ids(tok, "<|mode_fork|>"), ids(tok, f"<|fork_{k}|>")]], device=DEVICE)], 1)
     _, cache = _step(model, p, None)
     P = p.shape[1]
-    suf = [[ids(tok, f"<|h_{i + 1}|>")] + tok(brief_text(q), add_special_tokens=False).input_ids + [ids(tok, "<|ans|>")]
-           for i, q in enumerate(tasks)]
+    suf = [
+        [ids(tok, f"<|h_{i + 1}|>")] + tok(brief_text(q), add_special_tokens=False).input_ids + [ids(tok, "<|ans|>")]
+        for i, q in enumerate(tasks)
+    ]
     T = max(map(len, suf))
     pad = [T - len(s) for s in suf]
     x = torch.tensor([[tok.pad_token_id] * n + s for n, s in zip(pad, suf)], device=DEVICE)
@@ -305,10 +339,17 @@ def fork_q_generate(model, tok, tasks: list[str], text: str, max_new: int = 16, 
                 if all(done):
                     break
                 SUFFIX_VALID = torch.cat([SUFFIX_VALID, torch.ones((k, 1), dtype=torch.bool, device=DEVICE)], 1)
-                out = model(input_ids=nxt[:, None], past_key_values=out.past_key_values,
-                            position_ids=(P + lens + n)[:, None], use_cache=True)
+                out = model(
+                    input_ids=nxt[:, None],
+                    past_key_values=out.past_key_values,
+                    position_ids=(P + lens + n)[:, None],
+                    use_cache=True,
+                )
     finally:
         SUFFIX_VALID = None
         _attach(model, None)
-    return [tok.decode(r).strip() for r in rows], {"steps": steps + 1, "prefill": P + sum(map(len, suf)),
-                                                   "kv_bytes": kv_bytes(cache)}
+    return [tok.decode(r).strip() for r in rows], {
+        "steps": steps + 1,
+        "prefill": P + sum(map(len, suf)),
+        "kv_bytes": kv_bytes(cache),
+    }

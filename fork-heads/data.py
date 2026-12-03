@@ -1,28 +1,82 @@
 """Synthetic multi part prompts: 2 to 5 sub tasks from 5 families, exact answers."""
+
 import json
 import random
 from pathlib import Path
 
 CAPITALS = {
-    "France": "Paris", "Peru": "Lima", "Japan": "Tokyo", "Kenya": "Nairobi", "Canada": "Ottawa",
-    "Egypt": "Cairo", "Spain": "Madrid", "Chile": "Santiago", "Norway": "Oslo", "Italy": "Rome",
-    "Greece": "Athens", "Poland": "Warsaw", "Cuba": "Havana", "Iran": "Tehran", "Ghana": "Accra",
-    "Austria": "Vienna", "Portugal": "Lisbon", "Sweden": "Stockholm", "Russia": "Moscow",
-    "Germany": "Berlin", "Ireland": "Dublin", "Mexico": "Mexico City", "China": "Beijing",
-    "India": "New Delhi", "Thailand": "Bangkok", "Turkey": "Ankara", "Brazil": "Brasilia",
-    "Argentina": "Buenos Aires", "Finland": "Helsinki", "Denmark": "Copenhagen", "Hungary": "Budapest",
-    "Lebanon": "Beirut", "Morocco": "Rabat", "Vietnam": "Hanoi", "Colombia": "Bogota",
-    "Australia": "Canberra", "Belgium": "Brussels", "Nigeria": "Abuja", "Senegal": "Dakar", "Nepal": "Kathmandu",
+    "France": "Paris",
+    "Peru": "Lima",
+    "Japan": "Tokyo",
+    "Kenya": "Nairobi",
+    "Canada": "Ottawa",
+    "Egypt": "Cairo",
+    "Spain": "Madrid",
+    "Chile": "Santiago",
+    "Norway": "Oslo",
+    "Italy": "Rome",
+    "Greece": "Athens",
+    "Poland": "Warsaw",
+    "Cuba": "Havana",
+    "Iran": "Tehran",
+    "Ghana": "Accra",
+    "Austria": "Vienna",
+    "Portugal": "Lisbon",
+    "Sweden": "Stockholm",
+    "Russia": "Moscow",
+    "Germany": "Berlin",
+    "Ireland": "Dublin",
+    "Mexico": "Mexico City",
+    "China": "Beijing",
+    "India": "New Delhi",
+    "Thailand": "Bangkok",
+    "Turkey": "Ankara",
+    "Brazil": "Brasilia",
+    "Argentina": "Buenos Aires",
+    "Finland": "Helsinki",
+    "Denmark": "Copenhagen",
+    "Hungary": "Budapest",
+    "Lebanon": "Beirut",
+    "Morocco": "Rabat",
+    "Vietnam": "Hanoi",
+    "Colombia": "Bogota",
+    "Australia": "Canberra",
+    "Belgium": "Brussels",
+    "Nigeria": "Abuja",
+    "Senegal": "Dakar",
+    "Nepal": "Kathmandu",
 }
-WORDS = ["kanban", "trunk", "head", "qwen", "parallel", "latent", "token", "agent", "lead", "batch",
-         "cache", "fork", "spawn", "model", "prompt", "train", "loop", "lora", "query", "vector"]
+WORDS = [
+    "kanban",
+    "trunk",
+    "head",
+    "qwen",
+    "parallel",
+    "latent",
+    "token",
+    "agent",
+    "lead",
+    "batch",
+    "cache",
+    "fork",
+    "spawn",
+    "model",
+    "prompt",
+    "train",
+    "loop",
+    "lora",
+    "query",
+    "vector",
+]
 
 
 def task(rng: random.Random) -> tuple[str, str]:
     kind = rng.randrange(5)
     if kind == 0:
         a, b = rng.randint(2, 99), rng.randint(2, 9)
-        return (f"What is {a} * {b}?", str(a * b)) if rng.random() < 0.5 else (f"What is {a} + {b * 7}?", str(a + b * 7))
+        return (
+            (f"What is {a} * {b}?", str(a * b)) if rng.random() < 0.5 else (f"What is {a} + {b * 7}?", str(a + b * 7))
+        )
     if kind == 1:
         c = rng.choice(list(CAPITALS))
         return f"What is the capital of {c}?", CAPITALS[c]
@@ -31,7 +85,11 @@ def task(rng: random.Random) -> tuple[str, str]:
         return f"Reverse the word '{w}'.", w[::-1]
     if kind == 3:
         k = rng.randint(1, 99)
-        return (f"How many meters in {k} km?", str(k * 1000)) if rng.random() < 0.5 else (f"How many minutes in {k} hours?", str(k * 60))
+        return (
+            (f"How many meters in {k} km?", str(k * 1000))
+            if rng.random() < 0.5
+            else (f"How many minutes in {k} hours?", str(k * 60))
+        )
     xs = rng.sample(range(1, 50), rng.randint(3, 4))
     return f"Sort ascending: {' '.join(map(str, xs))}", " ".join(map(str, sorted(xs)))
 
@@ -55,8 +113,11 @@ def dep_example(rng: random.Random) -> dict:
         j = rng.choice(nums)
         pos = rng.randint(j + 1, len(ex["tasks"]))
         v = int(ex["answers"][j])
-        q, a = ((f"Add {(n := rng.randint(1, 99))} to answer {j + 1}.", str(v + n)) if rng.random() < 0.5
-                else (f"Double answer {j + 1}.", str(2 * v)))
+        q, a = (
+            (f"Add {(n := rng.randint(1, 99))} to answer {j + 1}.", str(v + n))
+            if rng.random() < 0.5
+            else (f"Double answer {j + 1}.", str(2 * v))
+        )
         # inserting shifts later lines: renumber references that point at or after pos
         for i, d in enumerate(ex["deps"]):
             if d is not None and d >= pos:
@@ -95,9 +156,14 @@ def hard_example(rng: random.Random) -> dict:
 
 def main():
     Path("data").mkdir(exist_ok=True)
-    for name, n, seed, fn in [("train", 20000, 0, example), ("test", 500, 1, example),
-                              ("train_dep", 8000, 2, dep_example), ("test_dep", 300, 3, dep_example),
-                              ("train_hard", 8000, 4, hard_example), ("test_hard", 300, 5, hard_example)]:
+    for name, n, seed, fn in [
+        ("train", 20000, 0, example),
+        ("test", 500, 1, example),
+        ("train_dep", 8000, 2, dep_example),
+        ("test_dep", 300, 3, dep_example),
+        ("train_hard", 8000, 4, hard_example),
+        ("test_hard", 300, 5, hard_example),
+    ]:
         rng = random.Random(seed)
         with open(f"data/{name}.jsonl", "w") as f:
             for _ in range(n):

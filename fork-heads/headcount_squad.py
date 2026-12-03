@@ -1,16 +1,17 @@
 """Does the model pick its own head count on SQuAD? For each test article, keep the first m questions (m = 2..5),
 read text + question list once, emit <|mode_fork|>, and take the model's fork count (argmax over <|fork_k|>).
-Reports how often the count equals m, per context length. Writes headcount_squad.json.
+Reports how often the count equals m, per context length. Writes results/headcount_squad.json.
 Usage: uv run headcount_squad.py [--ctx 500,1000,2000,4000]
 """
+
 import argparse
 import collections
-import json
 
 import torch
 
 from infer import DEVICE, MAX_HEADS, _step, ids, load, prompt_text
 from squad_data import context
+from utils import read_jsonl, write_json
 
 
 def main():
@@ -18,7 +19,7 @@ def main():
     ap.add_argument("--ctx", default="500,1000,2000,4000")
     args = ap.parse_args()
     tok, model = load()
-    data = [json.loads(l) for l in open("data/squad_test.jsonl")]
+    data = read_jsonl("data/squad_test.jsonl")
     fork_ids = [ids(tok, f"<|fork_{i}|>") for i in range(1, MAX_HEADS + 1)]
     res = {}
     for n in map(int, args.ctx.split(",")):
@@ -36,7 +37,7 @@ def main():
                 picks[f"{m}->{k}"] += 1
         res[n] = {"accuracy": right / total, "n": total, "picks": dict(picks)}
         print(n, f"{right}/{total}", dict(picks), flush=True)
-    json.dump(res, open("headcount_squad.json", "w"), indent=1)
+    write_json(res, "results/headcount_squad.json")
 
 
 if __name__ == "__main__":

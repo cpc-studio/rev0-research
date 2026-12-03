@@ -9,3 +9,10 @@ dependencies = [
     "torch>=2.15.0",
     "transformers>=5.23.0",
 ]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "SIM", "UP"]
+ignore = ["E731", "B905"]

@@ -2,6 +2,7 @@
 neighbouring paragraphs from the same article (about N tokens). Train split for training, validation split for the test.
 Writes data/squad_train.jsonl (context fixed at 500 to 1500 tokens) and data/squad_test.jsonl (paragraphs kept, so the
 test can rebuild the context at any length)."""
+
 import json
 import random
 from collections import defaultdict
@@ -40,21 +41,35 @@ def main():
     tok = load_tokenizer()
     rng = random.Random(5)
     train = []
-    for title, paras in articles("train").items():
+    for paras in articles("train").values():
         for _ in range(3):
             if len(paras) < 3:
                 continue
             i, qs = pick(paras, rng, rng.randint(2, 5))
             ctx = context(tok, paras, i, rng.choice([500, 1000, 1500]))
             ans = [q["answers"]["text"][0] for _, q in qs]
-            train.append({"context": f"Read this text:\n{ctx}\n\n", "tasks": [q["question"] for _, q in qs],
-                          "answers": ans, "gold": ans, "head_q": True})
+            train.append(
+                {
+                    "context": f"Read this text:\n{ctx}\n\n",
+                    "tasks": [q["question"] for _, q in qs],
+                    "answers": ans,
+                    "gold": ans,
+                    "head_q": True,
+                }
+            )
     rng.shuffle(train)
     test = []
     for title, paras in list(articles("validation").items())[:30]:
         i, qs = pick(paras, rng, 5)
-        test.append({"title": title, "paras": [p for p, _ in paras], "i": i, "tasks": [q["question"] for _, q in qs],
-                     "gold": [q["answers"]["text"] for _, q in qs]})
+        test.append(
+            {
+                "title": title,
+                "paras": [p for p, _ in paras],
+                "i": i,
+                "tasks": [q["question"] for _, q in qs],
+                "gold": [q["answers"]["text"] for _, q in qs],
+            }
+        )
     for name, rows in (("train", train), ("test", test)):
         with open(f"data/squad_{name}.jsonl", "w") as f:
             f.writelines(json.dumps(r) + "\n" for r in rows)
